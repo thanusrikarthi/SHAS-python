@@ -1,3 +1,8 @@
+
+from datetime import date
+
+
+# PARENT CLASS
 class smartdevice:
     def __init__(self, device_id, room, power):
         self.device_id = device_id
@@ -15,6 +20,7 @@ class smartdevice:
         return self.status
 
 
+# CHILD CLASS - LIGHT
 class light(smartdevice):
     def __init__(self, device_id, room, power):
         super().__init__(device_id, room, power)
@@ -32,6 +38,7 @@ class light(smartdevice):
         return self.status
 
 
+# CHILD CLASS - FAN
 class fan(smartdevice):
     def __init__(self, device_id, room, power):
         super().__init__(device_id, room, power)
@@ -46,11 +53,10 @@ class fan(smartdevice):
         print("Fan is turned OFF")
 
     def get_status(self):
-        return self.status    
+        return self.status
 
 
-
-
+# CHILD CLASS - AIR CONDITIONER
 class airconditioner(smartdevice):
     def __init__(self, device_id, room, power):
         super().__init__(device_id, room, power)
@@ -58,114 +64,219 @@ class airconditioner(smartdevice):
 
     def turn_on(self):
         self.status = "ON"
-        print("airconditioner is turned ON")
+        print("Air Conditioner is turned ON")
 
     def turn_off(self):
         self.status = "OFF"
-        print("airconditioner is turned OFF")
+        print("Air Conditioner is turned OFF")
 
     def get_status(self):
-        return self.status  
+        return self.status
 
 
 count = 101
 details = {}
 
-# DEVICE REGISTRATIO
-while True:
+
+# DEVICE REGISTRATION
+def add_device():
+    global count
+
     device_id = "D" + str(count)
 
     print("\n--- DEVICE REGISTRATION ---")
-    device = input("Select device:\n1. Light\n2. Fan\n3. AC\nEnter choice: ")
+    device = input("1. Light\n2. Fan\n3. AC\nEnter choice: ")
+
+    if device not in ['1', '2', '3']:
+        print("Invalid choice")
+        return
 
     room = input("Enter room name: ")
     power = int(input("Enter power rating: "))
 
     if device == '1':
-        l = light(device_id, room, power)
-        details[device_id] = l
-        count += 1
-        print("Device registered successfully!")
-
-        with open("devices.txt", "a") as file:
-            file.write(f"{device_id}|{room}|LIGHT|{power}|OFF|BRIGHTNESS=40\n")
+        obj = light(device_id, room, power)
+        device_type = "LIGHT"
+        setting = "BRIGHTNESS=40"
 
     elif device == '2':
-        f = fan(device_id, room, power)
-        details[device_id] = f
-        count += 1
-        print("Device registered successfully!")
-
-        with open("devices.txt", "a") as file:
-            file.write(f"{device_id}|{room}|FAN|{power}|OFF|SPEED=1\n")
-
-    elif device == '3':
-        a = airconditioner(device_id, room, power)
-        details[device_id] = a
-        count += 1
-        print("Device registered successfully!")
-
-        with open("devices.txt", "a") as file:
-            file.write(f"{device_id}|{room}|AC|{power}|OFF|TEMP=24\n")
+        obj = fan(device_id, room, power)
+        device_type = "FAN"
+        setting = "SPEED=1"
 
     else:
-        print("Invalid choice")
-        continue
+        obj = airconditioner(device_id, room, power)
+        device_type = "AC"
+        setting = "TEMP=24"
 
+    details[device_id] = obj
+
+    with open("devices.txt", "a") as file:
+        file.write(
+            f"{device_id}|{room}|{device_type}|{power}|OFF|{setting}\n"
+        )
+
+    count += 1
+    print("Device registered successfully!")
     print("Device ID:", device_id)
-
-    choice = input("Do you want to add another device? (yes/no): ")
-
-    if choice.lower() == 'no':
-        break
 
 
 # DEVICE ON/OFF CONTROL
-while True:
-    device_id = input("\nEnter device ID to control (or 'exit' to stop): ")
+def control_device():
+    device_id = input("Enter device ID: ")
 
-    if device_id.lower() == 'exit':
-        break
+    if device_id not in details:
+        print("Invalid device ID")
+        return
 
-    if device_id in details:
-        device = details[device_id]
+    device = details[device_id]
 
-        choice = input("Turn ON or OFF: ")
+    choice = input("Turn ON or OFF: ").lower()
 
-        if choice.lower() == 'on':
-            device.turn_on()
+    if choice == "on":
+        device.turn_on()
 
-        elif choice.lower() == 'off':
-            device.turn_off()
+    elif choice == "off":
+        device.turn_off()
 
-        else:
-            print("Invalid choice")
-            continue
+        hours = float(input("Enter hours used: "))
+        units = (device.power * hours) / 1000
+        today = date.today().strftime("%d-%m-%Y")
 
-        print("Current status:", device.get_status())
+        with open("usage.txt", "a") as file:
+            file.write(
+                f"{device_id}|{today}|{hours}|{units:.3f}\n"
+            )
 
-        # CHANGE DEVICE SETTINGS
-        if isinstance(device, light):
-            device.brightness = int(input("Enter brightness: "))
-
-        elif isinstance(device, fan):
-            device.speed = int(input("Enter fan speed: "))
-
-        elif isinstance(device, airconditioner):
-            device.temp = int(input("Enter AC temperature: "))
+        print("Energy consumed:", units, "kWh")
 
     else:
+        print("Invalid choice")
+        return
+
+    print("Current status:", device.get_status())
+
+
+# CHANGE DEVICE SETTINGS
+def change_settings():
+    device_id = input("Enter device ID: ")
+
+    if device_id not in details:
         print("Invalid device ID")
+        return
 
-    hours = float(input("Enter hours used: "))
+    device = details[device_id]
 
-    units = (device.power * hours) / 1000
+    if isinstance(device, light):
+        device.brightness = int(input("Enter brightness: "))
+        setting = "BRIGHTNESS"
+        value = device.brightness
 
-    from datetime import date
+    elif isinstance(device, fan):
+        device.speed = int(input("Enter fan speed: "))
+        setting = "SPEED"
+        value = device.speed
 
-    today = date.today().strftime("%d-%m-%Y")
+    elif isinstance(device, airconditioner):
+        device.temp = int(input("Enter AC temperature: "))
+        setting = "TEMP"
+        value = device.temp
 
-    with open("usage.txt", "a") as file:
-        file.write(f"{device_id}|{today}|{hours}|{units:.3f}\n")
+    with open("settings.txt", "a") as file:
+        file.write(f"{device_id}|{setting}|{value}\n")
 
-    print("Energy consumed:", units, "kWh")
+    print("Settings updated successfully!")
+
+
+# DISPLAY DEVICES GROUPED BY ROOM
+def view_devices():
+    if not details:
+        print("No devices registered")
+        return
+
+    rooms = {}
+
+    for device_id, device in details.items():
+        if device.room not in rooms:
+            rooms[device.room] = []
+
+        rooms[device.room].append(device)
+
+    for room, devices in rooms.items():
+        print("\n---", room.upper(), "---")
+
+        for device in devices:
+            if isinstance(device, light):
+                device_type = "Light"
+            elif isinstance(device, fan):
+                device_type = "Fan"
+            else:
+                device_type = "AC"
+
+            print(
+                device.device_id,
+                "|", device_type,
+                "| Power:", device.power, "W",
+                "| Status:", device.get_status()
+            )
+
+
+# ENERGY REPORT
+def energy_report():
+    total_units = 0
+
+    try:
+        with open("usage.txt", "r") as file:
+            for line in file:
+                data = line.strip().split("|")
+
+                if len(data) == 4:
+                    total_units += float(data[3])
+
+    except FileNotFoundError:
+        print("No usage records found")
+        return
+
+    rate = float(input("Enter electricity rate per unit (₹): "))
+
+    cost = total_units * rate
+
+    print("\n--- ENERGY REPORT ---")
+    print("Total energy consumed:", round(total_units, 3), "kWh")
+    print("Electricity rate: ₹", rate)
+    print("Estimated electricity cost: ₹", round(cost, 2))
+
+
+# MAIN MENU
+while True:
+    print("\n===== SMART HOME AUTOMATION SYSTEM =====")
+    print("1. Add device")
+    print("2. Turn ON/OFF device")
+    print("3. Change settings")
+    print("4. View devices")
+    print("5. Energy report")
+    print("0. Exit")
+
+    choice = input("Enter your choice: ")
+
+    if choice == '1':
+        add_device()
+
+    elif choice == '2':
+        control_device()
+
+    elif choice == '3':
+        change_settings()
+
+    elif choice == '4':
+        view_devices()
+
+    elif choice == '5':
+        energy_report()
+
+    elif choice == '0':
+        print("Exiting Smart Home Automation System")
+        break
+
+    else:
+        print("Invalid choice")
