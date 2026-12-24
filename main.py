@@ -78,6 +78,50 @@ count = 101
 details = {}
 
 
+# LOAD PREVIOUSLY REGISTERED DEVICES
+def load_devices():
+    global count
+
+    try:
+        with open("devices.txt", "r") as file:
+            for line in file:
+                data = line.strip().split("|")
+
+                if len(data) != 6:
+                    continue
+
+                device_id, room, device_type, power, status, setting = data
+
+                power = int(power)
+
+                if device_type == "LIGHT":
+                    obj = light(device_id, room, power)
+                    obj.brightness = int(setting.split("=")[1])
+
+                elif device_type == "FAN":
+                    obj = fan(device_id, room, power)
+                    obj.speed = int(setting.split("=")[1])
+
+                elif device_type == "AC":
+                    obj = airconditioner(device_id, room, power)
+                    obj.temp = int(setting.split("=")[1])
+
+                else:
+                    continue
+
+                obj.status = status
+                details[device_id] = obj
+
+                # Find the next available device ID
+                number = int(device_id[1:])
+
+                if number >= count:
+                    count = number + 1
+
+    except FileNotFoundError:
+        pass
+
+
 # DEVICE REGISTRATION
 def add_device():
     global count
@@ -116,7 +160,14 @@ def add_device():
             f"{device_id}|{room}|{device_type}|{power}|OFF|{setting}\n"
         )
 
+    # Create an initial zero usage record
+    today = date.today().strftime("%d-%m-%Y")
+
+    with open("usage.txt", "a") as file:
+        file.write(f"{device_id}|{today}|0|0.000\n")
+
     count += 1
+
     print("Device registered successfully!")
     print("Device ID:", device_id)
 
@@ -140,6 +191,11 @@ def control_device():
         device.turn_off()
 
         hours = float(input("Enter hours used: "))
+
+        if hours < 0:
+            print("Hours cannot be negative")
+            return
+
         units = (device.power * hours) / 1000
         today = date.today().strftime("%d-%m-%Y")
 
@@ -186,6 +242,7 @@ def change_settings():
         file.write(f"{device_id}|{setting}|{value}\n")
 
     print("Settings updated successfully!")
+    
 
 
 # DISPLAY DEVICES GROUPED BY ROOM
@@ -221,8 +278,15 @@ def view_devices():
             )
 
 
-# ENERGY REPORT
+# DEVICE-SPECIFIC ENERGY REPORT
 def energy_report():
+    device_id = input("Enter device ID: ")
+
+    if device_id not in details:
+        print("Device not registered")
+        return
+
+    total_hours = 0
     total_units = 0
 
     try:
@@ -230,21 +294,26 @@ def energy_report():
             for line in file:
                 data = line.strip().split("|")
 
-                if len(data) == 4:
+                if len(data) == 4 and data[0] == device_id:
+                    total_hours += float(data[2])
                     total_units += float(data[3])
 
     except FileNotFoundError:
-        print("No usage records found")
-        return
-
-    rate = float(input("Enter electricity rate per unit (₹): "))
-
-    cost = total_units * rate
+        pass
 
     print("\n--- ENERGY REPORT ---")
+    print("Device ID:", device_id)
+    print("Total hours used:", round(total_hours, 2))
     print("Total energy consumed:", round(total_units, 3), "kWh")
-    print("Electricity rate: ₹", rate)
+
+    rate = 2
+
+    cost = total_units * rate
     print("Estimated electricity cost: ₹", round(cost, 2))
+
+
+# LOAD DEVICES WHEN PROGRAM STARTS
+load_devices()
 
 
 # MAIN MENU
