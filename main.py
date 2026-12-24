@@ -216,6 +216,7 @@ def control_device():
 # CHANGE DEVICE SETTINGS
 def change_settings():
     device_id = input("Enter device ID: ")
+    value =0
 
     if device_id not in details:
         print("Invalid device ID")
@@ -242,7 +243,7 @@ def change_settings():
         file.write(f"{device_id}|{setting}|{value}\n")
 
     print("Settings updated successfully!")
-    
+
 
 
 # DISPLAY DEVICES GROUPED BY ROOM
@@ -278,8 +279,10 @@ def view_devices():
             )
 
 
-# DEVICE-SPECIFIC ENERGY REPORT
+
+# ENERGY REPORT - INDIVIDUAL AND OVERALL
 def energy_report():
+
     device_id = input("Enter device ID: ")
 
     if device_id not in details:
@@ -289,27 +292,46 @@ def energy_report():
     total_hours = 0
     total_units = 0
 
+    overall_hours = 0
+    overall_units = 0
+
     try:
         with open("usage.txt", "r") as file:
             for line in file:
                 data = line.strip().split("|")
 
-                if len(data) == 4 and data[0] == device_id:
-                    total_hours += float(data[2])
-                    total_units += float(data[3])
+                if len(data) == 4:
+
+                    hours = float(data[2])
+                    units = float(data[3])
+
+                    # Individual device calculation
+                    if data[0] == device_id:
+                        total_hours += hours
+                        total_units += units
+
+                    # Overall calculation
+                    overall_hours += hours
+                    overall_units += units
 
     except FileNotFoundError:
         pass
 
-    print("\n--- ENERGY REPORT ---")
+    rate = 2
+
+    # INDIVIDUAL REPORT
+    print("\n--- INDIVIDUAL ENERGY REPORT ---")
     print("Device ID:", device_id)
     print("Total hours used:", round(total_hours, 2))
     print("Total energy consumed:", round(total_units, 3), "kWh")
+    print("Estimated electricity cost: ₹", round(total_units * rate, 2))
 
-    rate = 2
-
-    cost = total_units * rate
-    print("Estimated electricity cost: ₹", round(cost, 2))
+    # OVERALL REPORT
+    print("\n--- OVERALL ENERGY REPORT ---")
+    print("Total hours used:", round(overall_hours, 2))
+    print("Total energy consumed:", round(overall_units, 3), "kWh")
+    print("Electricity rate: ₹", rate)
+    print("Total electricity cost: ₹", round(overall_units * rate, 2))
 
 
 # LOAD DEVICES WHEN PROGRAM STARTS
